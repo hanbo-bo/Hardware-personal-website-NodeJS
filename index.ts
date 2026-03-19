@@ -40,7 +40,7 @@ app.get("/api/test", (req, res) => {
 // 明确给 req 和 res 指定 Express 的类型
 app.post("/api/submit-form", async (req: Request, res: Response) => {
   console.log("--- 收到前端请求 ---", req.body);
-
+const {name,phone,product,message="暂无补充"} = req.body;
   try {
     // 1. 获取 Token
     const token = await getTenantAccessToken();
@@ -53,7 +53,7 @@ app.post("/api/submit-form", async (req: Request, res: Response) => {
         receive_id: TARGET_USER_ID,
         msg_type: "text",
         content: JSON.stringify({
-          text: `🚨【新线索】\n姓名：${req.body.name}\n电话：${req.body.phone}`,
+          text: `🚨【新线索】\n姓名：${name}\n电话：${phone}\n产品：${product}\n补充：${message}`,
         }),
       },
       { headers: { Authorization: `Bearer ${token}` } }
