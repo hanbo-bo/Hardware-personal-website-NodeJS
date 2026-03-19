@@ -1,18 +1,22 @@
-const express = require("express");
-const fetch = require("node-fetch"); // 确保已安装 node-fetch@2
+import express, { Request, Response } from "express";
+// 使用 import 代替 require，并将变量名改为 nodeFetch 避开冲突
+const nodeFetch = require("node-fetch");
+import cors from "cors"; // 1. 引入 cors
+
 const app = express();
-
+app.use(cors()); // 2. 允许所有来源跨域（调试最省心）
 app.use(express.json());
-
 // ================= 配置区 =================
 const APP_ID = "cli_a9312afb24795bdb";
 const APP_SECRET = "o4rCcs2EKsItYioOm1AZoc7gRLyAOFQd";
-const TARGET_USER_ID = "ou_这里填业务经理的OpenID"; // 接收人的专属ID
+const TARGET_USER_ID = "ou_7619dd5fd76e7d434e36bfa0f36eb2c9"; // 接收人的专属ID
+
+app.use(express.json());
+
 // ==========================================
 
-// 核心功能：获取飞书动态访问令牌 (有效期2小时，这里每次请求重新获取以求稳定)
-async function getTenantAccessToken() {
-  const res = await fetch(
+async function getTenantAccessToken(): Promise<string> {
+  const res = await nodeFetch(
     "https://open.feishu.cn/open-apis/auth/v3/tenant_access_token/internal",
     {
       method: "POST",
@@ -23,20 +27,24 @@ async function getTenantAccessToken() {
       }),
     }
   );
-  const data = await res.json();
+  const data: any = await res.json();
   return data.tenant_access_token;
 }
 
-app.post("/api/submit-form", async (req, res) => {
+app.get("/", async (req, res) => {
+  console.log(req.body);
+  return 123;
+});
+// 明确给 req 和 res 指定 Express 的类型
+app.post("/api/submit-form", async (req: Request, res: Response) => {
   const { name, phone, product } = req.body;
-
+  console.log(req, res, "submit info");
   try {
-    // 1. 获取大门钥匙 (Token)
     const token = await getTenantAccessToken();
     if (!token) throw new Error("获取飞书 Token 失败");
 
-    // 2. 发送一条普通消息给业务经理
-    const msgRes = await fetch(
+    // 发送消息
+    const msgRes = await nodeFetch(
       "https://open.feishu.cn/open-apis/im/v1/messages?receive_id_type=open_id",
       {
         method: "POST",
@@ -53,14 +61,12 @@ app.post("/api/submit-form", async (req, res) => {
         }),
       }
     );
-    const msgData = await msgRes.json();
-
-    // 获取刚刚发出去的消息的唯一 ID
+    const msgData: any = await msgRes.json();
     const messageId = msgData.data?.message_id;
 
     if (messageId) {
-      // 3. 对刚刚那条消息执行“应用内加急 (Buzz)”
-      const buzzRes = await fetch(
+      // 发起加急
+      await nodeFetch(
         `https://open.feishu.cn/open-apis/im/v1/messages/${messageId}/urgent_app?user_id_type=open_id`,
         {
           method: "PATCH",
@@ -69,23 +75,21 @@ app.post("/api/submit-form", async (req, res) => {
             "Content-Type": "application/json; charset=utf-8",
           },
           body: JSON.stringify({
-            user_id_list: [TARGET_USER_ID], // 指定要加急弹窗的人
+            user_id_list: [TARGET_USER_ID],
           }),
         }
       );
-      const buzzData = await buzzRes.json();
-      console.log("飞书加急结果:", buzzData.msg);
     }
 
     res
       .status(200)
       .json({ success: true, message: "已通过飞书最高优先级通知业务经理" });
   } catch (error) {
-    console.error("飞书通讯过程发生错误:", error);
+    console.error("飞书通讯发生错误:", error);
     res.status(500).json({ success: false, message: "服务器错误" });
   }
 });
 
 app.listen(3000, () => {
-  console.log("高级别 API 接线员已上线，随时准备发起飞书加急！");
+  console.log("🚀 高级别 TypeScript 接线员已上线！");
 });

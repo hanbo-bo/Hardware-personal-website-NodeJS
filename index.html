@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>申佰贸易 - 大宗采购询价</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+      .loading-spinner {
+        border: 3px solid rgba(255, 255, 255, 0.3);
+        border-radius: 50%;
+        border-top-color: #fff;
+        width: 18px;
+        height: 18px;
+        animation: spin 1s linear infinite;
+      }
+      @keyframes spin {
+        to {
+          transform: rotate(360deg);
+        }
+      }
+    </style>
+  </head>
+  <body class="bg-gray-50 flex items-center justify-center min-h-screen p-4">
+    <div
+      class="bg-white p-8 rounded-xl shadow-lg w-full max-w-md border border-gray-100"
+    >
+      <h2 class="text-2xl font-bold text-gray-800 mb-2 text-center">
+        获取出厂底价
+      </h2>
+      <p class="text-sm text-gray-500 mb-8 text-center">
+        业务经理将在
+        <span class="text-blue-600 font-semibold">30分钟内</span> 与您联系
+      </p>
+
+      <form id="quoteForm" class="space-y-5">
+        <div>
+          <label class="block text-sm font-medium text-gray-700 mb-1"
+            >您的称呼</label
+          >
+          <input
+            type="text"
+            id="customerName"
+            value="王女士"
+            required
+            placeholder="如：张先生"
+            class="w-full px-4 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:outline-none transition-all"
+          />
+        </div>
+
+        <div>
+          <label class="block text-sm font-medium text-gray-700 mb-1"
+            >联系电话</label
+          >
+          <input
+            type="tel"
+            id="customerPhone"
+            value="18832000000"
+            required
+            placeholder="请输入11位手机号"
+            class="w-full px-4 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:outline-none transition-all"
+          />
+        </div>
+
+        <div>
+          <label class="block text-sm font-medium text-gray-700 mb-1"
+            >咨询产品</label
+          >
+          <select
+            id="productType"
+            class="w-full px-4 py-2 border border-gray-300 rounded-md bg-white focus:ring-2 focus:ring-blue-500 focus:outline-none"
+          >
+            <option value="干壁钉系列">干壁钉系列</option>
+            <option value="自攻螺钉系列">自攻螺钉系列</option>
+            <option value="膨胀螺栓系列">膨胀螺栓系列</option>
+            <option value="其他大宗采购">其他大宗采购</option>
+          </select>
+        </div>
+
+        <button
+          type="button"
+          id="submitBtn"
+          class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 rounded-md transition-colors flex items-center justify-center space-x-2"
+        >
+          <span>立即提交申请</span>
+        </button>
+      </form>
+
+      <p class="mt-4 text-xs text-gray-400 text-center">
+        您的信息将严格保密，仅用于提供报价服务
+      </p>
+    </div>
+
+    <script>
+      const btn = document.getElementById("submitBtn");
+      const form = document.getElementById("quoteForm");
+
+      btn.addEventListener("click", async () => {
+        const name = document.getElementById("customerName").value.trim();
+        const phone = document.getElementById("customerPhone").value.trim();
+        const product = document.getElementById("productType").value;
+
+        // 1. 基础验证
+        if (!name || !phone) {
+          alert("请填写完整信息，以便我们联系您");
+          return;
+        }
+        if (!/^1[3-9]\d{9}$/.test(phone)) {
+          alert("请输入正确的手机号码");
+          return;
+        }
+
+        // 2. 状态切换
+        btn.disabled = true;
+        btn.innerHTML =
+          '<div class="loading-spinner"></div><span>提交中...</span>';
+        btn.classList.replace("bg-blue-600", "bg-gray-400");
+        console.log(
+          JSON.stringify({ name, phone, product }),
+          "JSON.stringify({ name, phone, product }),"
+        );
+        try {
+          // 3. 发送请求到你的 Nginx 转发路径
+          const response = await fetch(
+            "https://vdyy23-3000.csb.app/api/submit-form",
+            {
+              method: "POST",
+              mode: "cors", // 显式开启跨域模式
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ name, phone, product }),
+            }
+          );
+
+          const result = await response.json();
+          console.log(result, "result");
+          if (response.ok && result.success) {
+            // 4. 成功反馈
+            btn.innerHTML = "✅ 申请成功";
+            btn.classList.replace("bg-gray-400", "bg-green-600");
+            alert("【申佰贸易】提交成功！业务经理将立即为您加急处理报价。");
+            form.reset();
+          } else {
+            throw new Error(result.message || "服务器繁忙");
+          }
+        } catch (error) {
+          // 5. 错误处理
+          alert("提交失败: " + error.message);
+          btn.disabled = false;
+          btn.innerHTML = "<span>重新提交申请</span>";
+          btn.classList.replace("bg-gray-400", "bg-blue-600");
+        }
+      });
+    </script>
+  </body>
+</html>
