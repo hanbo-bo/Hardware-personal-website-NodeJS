@@ -1,6 +1,7 @@
 import express, { Request, Response } from "express";
 // 使用 import 代替 require，并将变量名改为 nodeFetch 避开冲突
 const nodeFetch = require("node-fetch");
+import axios from "axios"; // 1. 引入 axios
 import cors from "cors"; // 1. 引入 cors
 
 const app = express();
@@ -22,81 +23,66 @@ app.use(express.json());
 
 // ==========================================
 
-async function getTenantAccessToken(): Promise<string> {
-  const res = await nodeFetch(
-    "https://open.feishu.cn/open-apis/auth/v3/tenant_access_token/internal",
-    {
-      method: "POST",
-      headers: { "Content-Type": "application/json; charset=utf-8" },
-      body: JSON.stringify({
-        app_id: APP_ID,
-        app_secret: APP_SECRET,
-      }),
-    }
-  );
-  const data: any = await res.json();
-  return data.tenant_access_token;
+async function getTenantAccessToken() {
+  const url =
+    "https://open.feishu.cn/open-apis/auth/v3/tenant_access_token/internal";
+  const response = await axios.post(url, {
+    app_id: APP_ID,
+    app_secret: APP_SECRET,
+  });
+  // Axios 的数据在 .data 属性里
+  return response.data.tenant_access_token;
 }
-
 app.get("/api/test", (req, res) => {
   res.json({ message: "接口路径通了！" });
   return 123;
 });
 // 明确给 req 和 res 指定 Express 的类型
 app.post("/api/submit-form", async (req: Request, res: Response) => {
-  const { name, phone, product } = req.body;
-  console.log("收到前端数据:", req.body);
-  // 先不调飞书，直接给前端返回成功
-  res.status(200).json({ success: true, message: "后端收到了！" });
-  // try {
-  //   const token = await getTenantAccessToken();
-  //   if (!token) throw new Error("获取飞书 Token 失败");
+  console.log("--- 收到前端请求 ---", req.body);
 
-  //   // 发送消息
-  //   const msgRes = await nodeFetch(
-  //     "https://open.feishu.cn/open-apis/im/v1/messages?receive_id_type=open_id",
-  //     {
-  //       method: "POST",
-  //       headers: {
-  //         Authorization: `Bearer ${token}`,
-  //         "Content-Type": "application/json; charset=utf-8",
-  //       },
-  //       body: JSON.stringify({
-  //         receive_id: TARGET_USER_ID,
-  //         msg_type: "text",
-  //         content: JSON.stringify({
-  //           text: `🚨【10万火急】大宗采购询盘\n客户：${name}\n电话：${phone}\n产品：${product}`,
-  //         }),
-  //       }),
-  //     }
-  //   );
-  //   const msgData: any = await msgRes.json();
-  //   const messageId = msgData.data?.message_id;
+  try {
+    // 1. 获取 Token
+    const token = await getTenantAccessToken();
+    console.log("✅ 飞书 Token 获取成功");
 
-  //   if (messageId) {
-  //     // 发起加急
-  //     await nodeFetch(
-  //       `https://open.feishu.cn/open-apis/im/v1/messages/${messageId}/urgent_app?user_id_type=open_id`,
-  //       {
-  //         method: "PATCH",
-  //         headers: {
-  //           Authorization: `Bearer ${token}`,
-  //           "Content-Type": "application/json; charset=utf-8",
-  //         },
-  //         body: JSON.stringify({
-  //           user_id_list: [TARGET_USER_ID],
-  //         }),
-  //       }
-  //     );
-  //   }
+    // 2. 发送消息
+    const msgRes = await axios.post(
+      "https://open.feishu.cn/open-apis/im/v1/messages?receive_id_type=open_id",
+      {
+        receive_id: TARGET_USER_ID,
+        msg_type: "text",
+        content: JSON.stringify({
+          text: `🚨【新线索】\n姓名：${req.body.name}\n电话：${req.body.phone}`,
+        }),
+      },
+      { headers: { Authorization: `Bearer ${token}` } }
+    );
 
-  //   res
-  //     .status(200)
-  //     .json({ success: true, message: "已通过飞书最高优先级通知业务经理" });
-  // } catch (error) {
-  //   console.error("飞书通讯发生错误:", error);
-  //   res.status(500).json({ success: false, message: "服务器错误" });
-  // }
+    const messageId = msgRes.data.data?.message_id;
+    console.log("✅ 消息发送成功，ID:", messageId);
+
+    // 3. 发起加急 (Buzz)
+    if (messageId) {
+      await axios.patch(
+        `https://open.feishu.cn/open-apis/im/v1/messages/${messageId}/urgent_app?user_id_type=open_id`,
+        { user_id_list: [TARGET_USER_ID] },
+        { headers: { Authorization: `Bearer ${token}` } }
+      );
+      console.log("🚀 飞书加急指令已发出");
+    }
+
+    res.status(200).json({ success: true, message: "通知已送达飞书" });
+  } catch (error: any) {
+    // Axios 的错误对象包含 response 信息，非常方便调试
+    const status = error.response?.status || 500;
+    const errorData = error.response?.data || error.message;
+
+    console.error("❌ 飞书调用失败，状态码:", status);
+    console.error("错误详情:", JSON.stringify(errorData));
+
+    res.status(status).json({ success: false, error: errorData });
+  }
 });
 
 app.listen(3000, () => {
