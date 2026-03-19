@@ -4,8 +4,15 @@ const nodeFetch = require("node-fetch");
 import cors from "cors"; // 1. 引入 cors
 
 const app = express();
-app.use(cors()); // 2. 允许所有来源跨域（调试最省心）
+app.use(
+  cors({
+    origin: "*", // 允许所有来源
+    methods: ["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
+    allowedHeaders: ["Content-Type", "Authorization"],
+  })
+);
 app.use(express.json());
+
 // ================= 配置区 =================
 const APP_ID = "cli_a9312afb24795bdb";
 const APP_SECRET = "o4rCcs2EKsItYioOm1AZoc7gRLyAOFQd";
@@ -31,63 +38,65 @@ async function getTenantAccessToken(): Promise<string> {
   return data.tenant_access_token;
 }
 
-app.get("/", async (req, res) => {
-  console.log(req.body);
+app.get("/api/test", (req, res) => {
+  res.json({ message: "接口路径通了！" });
   return 123;
 });
 // 明确给 req 和 res 指定 Express 的类型
 app.post("/api/submit-form", async (req: Request, res: Response) => {
   const { name, phone, product } = req.body;
-  console.log(req, res, "submit info");
-  try {
-    const token = await getTenantAccessToken();
-    if (!token) throw new Error("获取飞书 Token 失败");
+  console.log("收到前端数据:", req.body);
+  // 先不调飞书，直接给前端返回成功
+  res.status(200).json({ success: true, message: "后端收到了！" });
+  // try {
+  //   const token = await getTenantAccessToken();
+  //   if (!token) throw new Error("获取飞书 Token 失败");
 
-    // 发送消息
-    const msgRes = await nodeFetch(
-      "https://open.feishu.cn/open-apis/im/v1/messages?receive_id_type=open_id",
-      {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${token}`,
-          "Content-Type": "application/json; charset=utf-8",
-        },
-        body: JSON.stringify({
-          receive_id: TARGET_USER_ID,
-          msg_type: "text",
-          content: JSON.stringify({
-            text: `🚨【10万火急】大宗采购询盘\n客户：${name}\n电话：${phone}\n产品：${product}`,
-          }),
-        }),
-      }
-    );
-    const msgData: any = await msgRes.json();
-    const messageId = msgData.data?.message_id;
+  //   // 发送消息
+  //   const msgRes = await nodeFetch(
+  //     "https://open.feishu.cn/open-apis/im/v1/messages?receive_id_type=open_id",
+  //     {
+  //       method: "POST",
+  //       headers: {
+  //         Authorization: `Bearer ${token}`,
+  //         "Content-Type": "application/json; charset=utf-8",
+  //       },
+  //       body: JSON.stringify({
+  //         receive_id: TARGET_USER_ID,
+  //         msg_type: "text",
+  //         content: JSON.stringify({
+  //           text: `🚨【10万火急】大宗采购询盘\n客户：${name}\n电话：${phone}\n产品：${product}`,
+  //         }),
+  //       }),
+  //     }
+  //   );
+  //   const msgData: any = await msgRes.json();
+  //   const messageId = msgData.data?.message_id;
 
-    if (messageId) {
-      // 发起加急
-      await nodeFetch(
-        `https://open.feishu.cn/open-apis/im/v1/messages/${messageId}/urgent_app?user_id_type=open_id`,
-        {
-          method: "PATCH",
-          headers: {
-            Authorization: `Bearer ${token}`,
-            "Content-Type": "application/json; charset=utf-8",
-          },
-          body: JSON.stringify({
-            user_id_list: [TARGET_USER_ID],
-          }),
-        }
-      );
-    }
+  //   if (messageId) {
+  //     // 发起加急
+  //     await nodeFetch(
+  //       `https://open.feishu.cn/open-apis/im/v1/messages/${messageId}/urgent_app?user_id_type=open_id`,
+  //       {
+  //         method: "PATCH",
+  //         headers: {
+  //           Authorization: `Bearer ${token}`,
+  //           "Content-Type": "application/json; charset=utf-8",
+  //         },
+  //         body: JSON.stringify({
+  //           user_id_list: [TARGET_USER_ID],
+  //         }),
+  //       }
+  //     );
+  //   }
 
-    res
-      .status(200)
-      .json({ success: true, message: "已通过飞书最高优先级通知业务经理" });
-  } catch (error) {
-    console.error("飞书通讯发生错误:", error);
-    res.status(500).json({ success: false, message: "服务器错误" });
-  }
+  //   res
+  //     .status(200)
+  //     .json({ success: true, message: "已通过飞书最高优先级通知业务经理" });
+  // } catch (error) {
+  //   console.error("飞书通讯发生错误:", error);
+  //   res.status(500).json({ success: false, message: "服务器错误" });
+  // }
 });
 
 app.listen(3000, () => {
