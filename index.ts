@@ -12,7 +12,6 @@ app.use(
     allowedHeaders: ["Content-Type", "Authorization"],
   })
 );
-app.use(express.json());
 
 // ================= 配置区 =================
 const APP_ID = "cli_a9312afb24795bdb";
@@ -20,7 +19,6 @@ const APP_SECRET = "o4rCcs2EKsItYioOm1AZoc7gRLyAOFQd";
 const TARGET_USER_ID = "ou_7619dd5fd76e7d434e36bfa0f36eb2c9"; // 接收人的专属ID
 
 app.use(express.json());
-
 // ==========================================
 
 async function getTenantAccessToken() {
@@ -40,7 +38,7 @@ app.get("/api/test", (req, res) => {
 // 明确给 req 和 res 指定 Express 的类型
 app.post("/api/submit-form", async (req: Request, res: Response) => {
   console.log("--- 收到前端请求 ---", req.body);
-const {name,phone,product,message="暂无补充"} = req.body;
+  const { name, phone, product, message = "暂无补充" } = req.body;
   try {
     // 1. 获取 Token
     const token = await getTenantAccessToken();
