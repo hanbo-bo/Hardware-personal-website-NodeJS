@@ -106,7 +106,6 @@ app.post("/api/submit-form", async (req: Request, res: Response) => {
 
     console.error("❌ 飞书调用失败，状态码:", status);
     console.error("错误详情:", JSON.stringify(errorData));
-
     res.status(status).json({ success: false, error: errorData });
   }
 });
