@@ -40,16 +40,16 @@ async function saveToFeishuTable(data: any) {
   const APP_TOKEN = "S3Lxb6jdIac89Ss2XB9cejX8nVh";
   const TABLE_ID = "tbl9rdS2bE2fDSrJ";
   const url = `https://open.feishu.cn/open-apis/bitable/v1/apps/${APP_TOKEN}/tables/${TABLE_ID}/records`;
-
   await axios.post(
     url,
     {
       fields: {
-        姓名: name, // 这里的 Key 必须和多维表格里的列名完全一致
-        电话: phone,
-        产品: product,
+        客户名称: name, // 必须叫“客户名称”，不能叫“姓名”
+        联系电话: phone, // 必须叫“联系电话”，不能叫“电话”
+        所属行业: product, // 假设你想把产品放这里
+        联系人: name, // 或者根据你的需要映射
         留言: message,
-        提交时间: Date.now(),
+        创建时间: Date.now(),
       },
     },
     {
