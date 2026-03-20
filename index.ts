@@ -31,6 +31,32 @@ async function getTenantAccessToken() {
   // Axios 的数据在 .data 属性里
   return response.data.tenant_access_token;
 }
+
+async function saveToFeishuTable(data: any) {
+  const { name, phone, product, message } = data;
+
+  // 1. 获取租户 Token（你应该已经有这个逻辑了，复用它）
+  const tenant_access_token = await getTenantAccessToken();
+  const APP_TOKEN = "S3Lxb6jdIac89Ss2XB9cejX8nVh";
+  const TABLE_ID = "tbl9rdS2bE2fDSrJ";
+  const url = `https://open.feishu.cn/open-apis/bitable/v1/apps/${APP_TOKEN}/tables/${TABLE_ID}/records`;
+
+  await axios.post(
+    url,
+    {
+      fields: {
+        姓名: name, // 这里的 Key 必须和多维表格里的列名完全一致
+        电话: phone,
+        产品: product,
+        留言: message,
+        提交时间: Date.now(),
+      },
+    },
+    {
+      headers: { Authorization: `Bearer ${tenant_access_token}` },
+    }
+  );
+}
 app.get("/api/test", (req, res) => {
   res.json({ message: "接口路径通了！" });
   return 123;
@@ -69,6 +95,8 @@ app.post("/api/submit-form", async (req: Request, res: Response) => {
       );
       console.log("🚀 飞书加急指令已发出");
     }
+    // 动作 2：存入飞书多维表格 (方案二)
+    await saveToFeishuTable({ name, phone, product, message });
 
     res.status(200).json({ success: true, message: "通知已送达飞书" });
   } catch (error: any) {
